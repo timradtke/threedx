@@ -38,7 +38,7 @@ the first.
 |---|---|
 | `fit` | `Threedx.fit()` for combinations of series length `n`, period length `P`, grid size `G` (number of parameter combinations), and loss |
 | `predict` | `Threedx.predict()`, observation- and innovations-driven, for several horizons and numbers of sample paths |
-| `many_series` | end-to-end forecasts for many short intermittent series, mirroring `threedx._fev._predict_fev_quantiles_using_threedx` (the workload of the fev tutorial) |
+| `many_series` | end-to-end forecasts for many short intermittent series, mirroring `threedx._fev._predict_fev_quantiles_using_threedx` (the workload of the fev tutorial), once with a new model per series and once refitting a single model instance (`reuse_model`) |
 | `cold_start` | in fresh interpreter processes: `import threedx`, and the first vs. the second `fit()`/`predict()` call (a first call much slower than the second would indicate warm-up costs such as JIT compilation) |
 
 Each timing except `many_series` and `cold_start` runs once as warm-up and then

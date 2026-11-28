@@ -236,7 +236,7 @@ def _predict_fev_quantiles_using_threedx(
     # The amount by which the context length is shortened is a modeling choice.
     context_length = min(period_length*10, y.size)
 
-    model = Threedx(
+    model = _get_threedx_model(
         period_length=period_length,
         parameter_grid=parameter_grid
     )
@@ -256,3 +256,22 @@ def _predict_fev_quantiles_using_threedx(
         q=[0.5]+quantile_levels,
         axis=0
     )
+
+# One `Threedx` instance per (period length, parameter grid), reused across the
+# many time series of a task: the instance caches its lag weights, so they are
+# computed once per task instead of once per time series.
+_threedx_model_cache: dict[tuple[int, bytes], Threedx] = {}
+
+def _get_threedx_model(
+    period_length: int,
+    parameter_grid: np.ndarray[tuple[int, int], np.dtype[np.float64]],
+) -> Threedx:
+    key = (period_length, parameter_grid.tobytes())
+    if key not in _threedx_model_cache:
+        _threedx_model_cache.clear() # keep at most one model around
+        _threedx_model_cache[key] = Threedx(
+            period_length=period_length,
+            parameter_grid=parameter_grid
+        )
+    return _threedx_model_cache[key]
+

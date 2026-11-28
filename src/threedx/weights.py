@@ -403,9 +403,7 @@ def _sum_each_row_to_one(
     Takes a two-dimensional numpy array, ensures the rows each sum to
     one, and returns it.
     """
-    row_sums = weights.sum(axis = 1)
-    weights = weights / np.tile(row_sums, (weights.shape[1], 1)).T
-    return weights
+    return weights / weights.sum(axis = 1, keepdims = True)
 
 def _weights_exponential_vec(
     alphas: np.ndarray[tuple[int], np.dtype[np.float64]],
@@ -431,17 +429,16 @@ def _weights_exponential_vec(
         A numpy array of shape `(alphas.size, n)` with float values between 0
         and 1 that sum up to 1.
     """
-    # m_an_: A matrix with a rows and n columns, where a=alphas.size and n=n
-    
-    m_an_alphas = np.tile(alphas, (n, 1)).T
-    m_an_one_minus_alphas = np.tile((1-alphas), (n, 1)).T
-    m_an_exponents = np.tile(np.arange(n)[::-1], (alphas.size, 1))
+    # Broadcasting a column of alphas, shape (alphas.size, 1), against a row of
+    # exponents, shape (1, n), yields a matrix of shape (alphas.size, n).
+    alphas_column = alphas[:, None]
+    exponents_row = np.arange(n)[::-1][None, :]
 
-    m_an_weights = (m_an_one_minus_alphas ** m_an_exponents) * m_an_alphas
-    m_an_weights[m_an_alphas == 0, ] = 1.0 / n
+    weights = ((1 - alphas_column) ** exponents_row) * alphas_column
+    weights[alphas == 0, :] = 1.0 / n
 
-    m_an_weights = _sum_each_row_to_one(m_an_weights)
-    return m_an_weights
+    weights = _sum_each_row_to_one(weights)
+    return weights
 
 def _weights_seasonal_vec(
     alphas: np.ndarray[tuple[int], np.dtype[np.float64]],
@@ -472,7 +469,7 @@ def _weights_seasonal_vec(
         A numpy array of shape `(alphas.size, n)` with float values between 0
         and 1 that sum up to 1.
     """
-    seasons = np.ceil(n / period_length).astype(int)
+    seasons = -(-n // period_length) # ceil(n / period_length)
 
     # The construction of weights works by first constructing weights for a
     # single period and then repeating that period to get to `n` weights.
@@ -501,12 +498,14 @@ def _weights_seasonal_vec(
         weights_right[::, (length_right - length_needed_right):length_right]
     ), axis = 1)
 
-    # The `dummy` matrix is used to repeat the individual period matrix
-    # `weights` as often as necessary to return `n` columns.
-    dummy = np.tile(np.eye(period_length), reps = (1, seasons))
-    dummy = dummy[::, (seasons * period_length - n):(seasons * period_length)]
-
-    weights = weights @ dummy # Perhaps more efficient than a for loop?
+    # Repeat the individual period matrix `weights` as often as necessary to
+    # return `n` columns, aligned so that the last column of the result is the
+    # last column of the period: column `j` takes column `period_index[j]`.
+    period_index = np.arange(
+        seasons * period_length - n, seasons * period_length
+    ) % period_length
+    # (C order keeps the row sums below identical to a matrix product.)
+    weights = np.ascontiguousarray(weights[:, period_index])
 
     # If less than an entire period, and any alpha in alphas is equal to one,
     # overwrite the weights so that they turn out to be uniform. This follows
@@ -552,21 +551,18 @@ def _weights_seasonal_decay_vec(
     # period_length was 1. Then repeats each of these weights period_length
     # times to fill each period with one of the weights respectively.
     
-    n_periods = np.ceil(n / period_length).astype(int)
+    n_periods = -(-n // period_length) # ceil(n / period_length)
     weights = _weights_exponential_vec(
         alphas = alphas,
         n = n_periods # One (different) weight per period
     )
 
-    # `dummy` matrix that will be used to repeat `weights` for each period
-    dummy = np.eye(n_periods, dtype = int)
-    seasonal_dummy = np.repeat(dummy, repeats = period_length, axis = 1)
-
-    # "Shorten" the matrix to get to length `n`:
-    n_available = seasonal_dummy.shape[1]
-    seasonal_dummy = seasonal_dummy[::, (n_available - n):(n_available)]
-
-    weights = weights @ seasonal_dummy
+    # Repeat each period's weight `period_length` times and keep the last `n`
+    # columns: column `j` takes the weight of period `period_index[j]`.
+    n_available = n_periods * period_length
+    period_index = np.arange(n_available - n, n_available) // period_length
+    # (C order keeps the row sums below identical to a matrix product.)
+    weights = np.ascontiguousarray(weights[:, period_index])
     weights = _sum_each_row_to_one(weights)
 
     return weights

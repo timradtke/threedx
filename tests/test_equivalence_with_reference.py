@@ -185,6 +185,9 @@ def test_observation_driven_predictions_match_reference(
     npt.assert_array_equal(actual, expected)
 
 
+# With a single residual (n = period_length + 1), the residuals' standard
+# deviation is undefined; that is expected for these tiny test inputs.
+@pytest.mark.filterwarnings("ignore::RuntimeWarning")
 @pytest.mark.parametrize("period_length,n", SHAPES)
 @pytest.mark.parametrize("kind", ["poisson", "intermittent", "integer"])
 @pytest.mark.parametrize(
@@ -229,5 +232,25 @@ def test_weights_threedx_vec_matches_reference(period_length, n):
         warnings.simplefilter("ignore", RuntimeWarning)
         expected = ref._weights_threedx_vec(**args)
         actual = _weights_threedx_vec(**args)
-    npt.assert_array_equal(np.isnan(actual), np.isnan(expected))
-    npt.assert_allclose(actual, expected, rtol=1e-12, atol=1e-15)
+    # The rewritten vectorized weights are bit-identical to the reference.
+    npt.assert_array_equal(actual, expected)
+
+
+@pytest.mark.parametrize("period_length", [1, 4, 12])
+def test_refitting_a_model_matches_a_fresh_model(period_length):
+    """
+    A `Threedx` instance caches lag weights across `.fit()` calls; fitting it
+    to series of different lengths must give the same result as fitting a
+    fresh instance to each series.
+    """
+    grid = GRIDS["random_200"]
+    reused = tdx.Threedx(period_length=period_length, parameter_grid=grid)
+    for n in [60, 30, 90, 30]:
+        y = _series("poisson", n, seed=n)
+        fresh = tdx.Threedx(period_length=period_length, parameter_grid=grid)
+        fresh.fit(y=y, loss=tdx.mae)
+        reused.fit(y=y, loss=tdx.mae)
+        npt.assert_allclose(reused.losses, fresh.losses, rtol=1e-12)
+        assert reused.minimal_loss == pytest.approx(fresh.minimal_loss)
+        npt.assert_allclose(reused.residuals, fresh.residuals, rtol=1e-12,
+                            atol=1e-12)

@@ -124,14 +124,22 @@ def bench_predict(quick: bool) -> list[dict]:
     return results
 
 
-def _forecast_many_series(series: list[np.ndarray], grid: np.ndarray) -> None:
-    """Mirror `threedx._fev._predict_fev_quantiles_using_threedx`."""
+def _forecast_many_series(
+    series: list[np.ndarray], grid: np.ndarray, reuse_model: bool
+) -> None:
+    """
+    Mirror `threedx._fev._predict_fev_quantiles_using_threedx`, creating a new
+    model per series or (`reuse_model=True`) refitting one model instance.
+    """
     period_length = 12
     horizon = 12
     quantile_levels = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    shared = tdx.Threedx(period_length=period_length, parameter_grid=grid)
     for y in series:
         context_length = min(period_length * 10, y.size)
-        model = tdx.Threedx(period_length=period_length, parameter_grid=grid)
+        model = shared if reuse_model else tdx.Threedx(
+            period_length=period_length, parameter_grid=grid
+        )
         model = model.fit(y=y[-context_length:], loss=tdx.mae)
         sample_paths = model.predict(
             horizon=horizon,
@@ -150,20 +158,25 @@ def bench_many_series(quick: bool) -> list[dict]:
         _intermittent_series(int(n), seed=i) for i, n in enumerate(lengths)
     ]
     grid = tdx.initialize_parameters_at_random(size=1000, seed=582)
-    start = time.perf_counter()
-    _forecast_many_series(series, grid)
-    elapsed = time.perf_counter() - start
-    result = {
-        "name": f"many_series[series={n_series},G=1000,samples=2501]",
-        "min": elapsed,
-        "median": elapsed,
-        "repeat": 1,
-        "number": 1,
-        "per_series": elapsed / n_series,
-    }
-    print(f"  {result['name']}: {elapsed:.2f} s "
-          f"({result['per_series']*1e3:.1f} ms per series)", flush=True)
-    return [result]
+    results = []
+    for reuse_model in [False, True]:
+        start = time.perf_counter()
+        _forecast_many_series(series, grid, reuse_model=reuse_model)
+        elapsed = time.perf_counter() - start
+        suffix = ",reuse_model" if reuse_model else ""
+        results.append({
+            "name": f"many_series[series={n_series},G=1000,samples=2501"
+                    f"{suffix}]",
+            "min": elapsed,
+            "median": elapsed,
+            "repeat": 1,
+            "number": 1,
+            "per_series": elapsed / n_series,
+        })
+        print(f"  {results[-1]['name']}: {elapsed:.2f} s "
+              f"({results[-1]['per_series']*1e3:.1f} ms per series)",
+              flush=True)
+    return results
 
 
 _COLD_START_SCRIPT = """
@@ -181,7 +194,8 @@ model = tdx.Threedx(period_length=12, parameter_grid=grid).fit(y=y, loss=tdx.mae
 t4 = time.perf_counter()
 model.predict(horizon=12, n_samples=2501, observation_driven=True, draw=None)
 t5 = time.perf_counter()
-model.fit(y=y, loss=tdx.mae)
+# A fresh instance, so the second fit does not benefit from cached weights
+model = tdx.Threedx(period_length=12, parameter_grid=grid).fit(y=y, loss=tdx.mae)
 t6 = time.perf_counter()
 model.predict(horizon=12, n_samples=2501, observation_driven=True, draw=None)
 t7 = time.perf_counter()
