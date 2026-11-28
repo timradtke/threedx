@@ -19,3 +19,5 @@ docs/_build/
 docs/api/threedx
 
 *.DS_Store
+# machine-specific benchmark results
+benchmarks/results/
