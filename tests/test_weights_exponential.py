@@ -39,38 +39,38 @@ def test_weights_exponential_are_monotonically_increasing():
 
     actual = weights_exponential(alpha=0.5, n=5)
     npt.assert_array_equal(
-        actual=actual,
-        desired=np.sort(actual, axis=0, descending=False)
+        actual,
+        np.sort(actual, axis=0)
     )
 
     actual = weights_exponential(alpha=0.1, n=10)
     npt.assert_array_equal(
-        actual=actual,
-        desired=np.sort(actual, axis=0, descending=False)
+        actual,
+        np.sort(actual, axis=0)
     )
 
     actual = weights_exponential(alpha=0., n=4)
     npt.assert_array_equal(
-        actual=actual,
-        desired=np.sort(actual, axis=0, descending=False)
+        actual,
+        np.sort(actual, axis=0)
     )
 
     actual = weights_exponential(alpha=1., n=2749)
     npt.assert_array_equal(
-        actual=actual,
-        desired=np.sort(actual, axis=0, descending=False)
+        actual,
+        np.sort(actual, axis=0)
     )
 
 def test_weights_exponential_returns_one_for_last_if_alpha_is_one():
     npt.assert_array_equal(
-        actual=weights_exponential(alpha=1.0, n=3),
-        desired=np.array([0.0, 0.0, 1.0])
+        weights_exponential(alpha=1.0, n=3),
+        np.array([0.0, 0.0, 1.0])
     )
 
 def test_weights_exponential_returns_uniform_for_each_if_alpha_is_zero():
     npt.assert_array_equal(
-        actual=weights_exponential(alpha=0.0, n=3),
-        desired=np.array([1./3., 1./3., 1./3.])
+        weights_exponential(alpha=0.0, n=3),
+        np.array([1./3., 1./3., 1./3.])
     )
 
 def test_weights_exponential_returns_exponential_series():

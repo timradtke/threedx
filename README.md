@@ -18,6 +18,8 @@ Threedx could be the right fit for you, if...
 
 ## Install threedx
 
+Threedx supports Python 3.10 and newer, and depends only on numpy (1.22 or newer, including numpy 2). It can be installed alongside forecasting benchmarks such as [GIFT-eval](https://github.com/SalesforceAIResearch/gift-eval) and [fev-bench](https://github.com/autogluon/fev), and alongside [GluonTS](https://github.com/awslabs/gluonts).
+
 Install Threedx from Github. Use either `pip`...
 
 ```bash
@@ -28,6 +30,12 @@ pip install "git+https://github.com/timradtke/threedx"
 
 ```bash
 uv pip install "git+https://github.com/timradtke/threedx"
+```
+
+This installs the latest development version. To install a specific [release](https://github.com/timradtke/threedx/releases), append its tag:
+
+```bash
+pip install "git+https://github.com/timradtke/threedx@v0.2.0"
 ```
 
 [See the documentation](https://timradtke.github.io/threedx/howto/install.html) for more details.

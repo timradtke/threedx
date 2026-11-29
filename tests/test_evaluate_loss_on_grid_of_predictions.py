@@ -41,6 +41,6 @@ def test_returns_as_many_entries_as_columns_in_predictions():
 
 def test_returns_loss_evaluated_for_each_prediction_column():
     npt.assert_array_equal(
-        actual=losses,
-        desired=np.array([1.0, 2.75, 2.5, 4.0, 4.0], dtype=np.float64)
+        losses,
+        np.array([1.0, 2.75, 2.5, 4.0, 4.0], dtype=np.float64)
     )

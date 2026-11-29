@@ -5,13 +5,28 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Called by the release workflow to test the tagged commit
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref to test (default: the triggering ref)"
+        type: string
+        default: ""
 
 jobs:
+  # The locked (newest compatible) dependencies on every supported Python.
   pytest:
+    name: pytest (Python ${{ matrix.python }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
 
     steps:
     - uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.ref }}
 
     - name: Install uv
       uses: astral-sh/setup-uv@v8.2.0
@@ -19,11 +34,51 @@ jobs:
         version: "latest"
 
     - name: Install Python
-      run: uv python install 3.12
+      run: uv python install ${{ matrix.python }}
 
     - name: Install dependencies
       run: |
-        uv sync --python 3.12 --dev
+        uv sync --locked --python ${{ matrix.python }} --dev
 
     - name: pytest
-      run: uv run pytest
+      run: uv run --locked pytest
+
+  # Environments that are not covered by the lock file: the oldest versions
+  # that `pyproject.toml` allows, and the versions pinned by GIFT-eval.
+  pytest-constrained:
+    name: pytest (Python 3.10, ${{ matrix.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: lowest direct dependencies
+            install: >-
+              uv pip install --resolution lowest-direct
+              -e ".[graphics]" "pytest>=8"
+          - name: GIFT-eval pins
+            install: >-
+              uv pip install -e ".[graphics]" "pytest>=8"
+              "numpy~=1.26.0" "matplotlib~=3.9.2" "gluonts~=0.15.1"
+
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        ref: ${{ inputs.ref }}
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v8.2.0
+      with:
+        version: "latest"
+
+    - name: Install Python
+      run: uv python install 3.10
+
+    - name: Install dependencies
+      run: |
+        uv venv --python 3.10
+        ${{ matrix.install }}
+        uv pip list
+
+    - name: pytest
+      run: .venv/bin/python -m pytest

@@ -1,0 +1,49 @@
+name: compat
+
+# Checks that Threedx can be installed and used together with the forecasting
+# benchmarks GIFT-eval and fev-bench, and with gluonts, on the oldest
+# supported Python.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  benchmark-stack:
+    name: Threedx with GIFT-eval, fev, gluonts (Python 3.10)
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v8.2.0
+      with:
+        version: "latest"
+
+    - name: Install Python
+      run: uv python install 3.10
+
+    - name: Resolve Threedx together with the benchmark packages
+      run: |
+        cat > requirements.in <<EOF
+        threedx[graphics] @ file://${{ github.workspace }}
+        salesforce-gift-eval @ git+https://github.com/SalesforceAIResearch/gift-eval
+        fev
+        gluonts
+        EOF
+        uv pip compile --python-version 3.10 requirements.in -o requirements.txt
+        grep -E "^(numpy|gluonts|fev|matplotlib|pandas|salesforce-gift-eval)" \
+          requirements.txt
+
+    - name: Install
+      run: |
+        uv venv --python 3.10
+        uv pip install -r requirements.txt "pytest>=8"
+
+    - name: pytest
+      run: .venv/bin/python -m pytest
+
+    - name: Smoke test
+      run: .venv/bin/python .github/scripts/compat_smoke_test.py

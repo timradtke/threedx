@@ -99,13 +99,13 @@ def test_minimum_is_in_middle_when_period_length_is_even():
 def test_rest_is_mirrored():
     weekly = weights_seasonal(alpha=0.5, n=7, period_length=7)
     npt.assert_array_equal(
-        actual=weekly[1:4][::-1],
-        desired=weekly[4:7]
+        weekly[1:4][::-1],
+        weekly[4:7]
     )
     monthly = weights_seasonal(alpha=0.5, n=12, period_length=12)
     npt.assert_array_equal(
-        actual=monthly[1:6][::-1],
-        desired=monthly[7:12]
+        monthly[1:6][::-1],
+        monthly[7:12]
     )
 
 def test_each_half_is_exponential():
@@ -124,16 +124,16 @@ def test_each_half_is_exponential():
 
 def test_returns_uniform_when_n_lt_period_length_and_alpha_is_one():
     npt.assert_array_equal(
-        actual=weights_seasonal(alpha=1.0, n=5, period_length=7),
-        desired=np.repeat(1/5, 5)
+        weights_seasonal(alpha=1.0, n=5, period_length=7),
+        np.repeat(1/5, 5)
     )
     npt.assert_array_equal(
-        actual=weights_seasonal(alpha=1.0, n=11, period_length=12),
-        desired=np.repeat(1/11, 11)
+        weights_seasonal(alpha=1.0, n=11, period_length=12),
+        np.repeat(1/11, 11)
     )
     npt.assert_array_equal(
-        actual=weights_seasonal(alpha=1.0, n=1, period_length=12),
-        desired=np.repeat(1.0, 1)
+        weights_seasonal(alpha=1.0, n=1, period_length=12),
+        np.repeat(1.0, 1)
     )
 
 def test_weights_seasonal_throws_error_on_alpha_not_float():
